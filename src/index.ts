@@ -1,4 +1,5 @@
 import type { CircuitJson } from "circuit-json";
+import { traceTouchesConductiveHole } from "./trace-touches-conductive-hole";
 
 const DEFAULT_COORDINATE_TOLERANCE = 1e-6;
 const HOLE_TYPES = ["pcb_hole", "pcb_plated_hole", "pcb_via"] as const;
@@ -438,30 +439,22 @@ export const removeUnusedPrefabHoles = (
 			usedHoleIndices,
 		});
 
-		const routePoints: Point[] = trace.route.flatMap(
-			(point: PcbTrace["route"][number]) => getRoutePoints(point),
-		);
-
 		for (const matchedHole of matchedConductiveHoles) {
 			const holePoint = getHolePoint(matchedHole.element);
+			const holeLayers: readonly string[] =
+				"layers" in matchedHole.element &&
+				Array.isArray(matchedHole.element.layers)
+					? matchedHole.element.layers
+					: [];
 			if (
-				routePoints.some((point) =>
-					pointsMatch(point, holePoint, tolerance),
-				)
+				traceTouchesConductiveHole(trace, {
+					holeX: holePoint.x,
+					holeY: holePoint.y,
+					holeLayers,
+					tolerance,
+				})
 			) {
 				usedHoleIndices.add(matchedHole.index);
-			}
-		}
-
-		for (const point of trace.route) {
-			if (point.route_type !== "via") continue;
-			for (const matchedHole of matchedConductiveHoles) {
-				if (
-					matchedHole.element.type === "pcb_via" &&
-					pointsMatch(point, getHolePoint(matchedHole.element), tolerance)
-				) {
-					usedHoleIndices.add(matchedHole.index);
-				}
 			}
 		}
 	}
